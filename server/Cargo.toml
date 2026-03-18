@@ -14,3 +14,6 @@ tower-http = { version = "0.6.8", features = ["trace"] }
 anyhow = "1.0.102"
 argon2 = { version = "0.5", features = ["std"] }
 jsonwebtoken = { version = "10", features = ["rust_crypto"] }
+
+[dev-dependencies]
+rstest = "0.25"
