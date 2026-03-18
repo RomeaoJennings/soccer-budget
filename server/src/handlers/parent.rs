@@ -74,3 +74,77 @@ pub async fn list_parent_teams(
 
     Ok(Json(teams))
 }
+
+#[cfg(test)]
+mod tests {
+    use assert_unordered::assert_eq_unordered;
+    use axum_test::TestServer;
+    use rstest::rstest;
+    use serde_json::json;
+
+    use crate::entities::team;
+    use crate::test_utils::server;
+
+    async fn login(server: &TestServer, email: &str) -> String {
+        let resp = server
+            .post("/api/auth/login")
+            .json(&json!({"email": email, "password": "password123"}))
+            .await;
+        resp.json::<serde_json::Value>()["token"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn returns_teams_for_own_parent(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        let teams: Vec<team::Model> = server
+            .get("/api/parents/1/teams")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        let names: Vec<&str> = teams.iter().map(|t| t.name.as_str()).collect();
+        assert_eq_unordered!(names, vec!["Lightning", "Thunder", "Storm"]);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn admin_can_view_other_parents_teams(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        // Mike Morgan (id=3) -> Alex Morgan on Lightning
+        let teams: Vec<team::Model> = server
+            .get("/api/parents/3/teams")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        let names: Vec<&str> = teams.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, vec!["Lightning"]);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_admin_cannot_view_other_parents_teams(#[future] server: TestServer) {
+        let server = server.await;
+        // Mike Morgan (id=3, not admin) trying to view Carlos's teams
+        let token = login(&server, "mike.morgan@email.com").await;
+        server
+            .get("/api/parents/1/teams")
+            .authorization_bearer(&token)
+            .await
+            .assert_status_forbidden();
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn unauthenticated_returns_401(#[future] server: TestServer) {
+        let server = server.await;
+        server
+            .get("/api/parents/1/teams")
+            .await
+            .assert_status_unauthorized();
+    }
+}
