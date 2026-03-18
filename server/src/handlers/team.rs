@@ -112,3 +112,142 @@ pub async fn get_team(
         .ok_or(StatusCode::NOT_FOUND)?;
     Ok(Json(team))
 }
+
+#[cfg(test)]
+mod tests {
+    use assert_unordered::assert_eq_unordered;
+    use axum_test::TestServer;
+    use rstest::rstest;
+    use serde_json::json;
+
+    use crate::entities::team;
+    use crate::test_utils::server;
+
+    async fn login(server: &TestServer, email: &str) -> String {
+        let resp = server
+            .post("/api/auth/login")
+            .json(&json!({"email": email, "password": "password123"}))
+            .await;
+        resp.json::<serde_json::Value>()["token"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    // list_teams
+
+    #[rstest]
+    #[tokio::test]
+    async fn admin_sees_all_teams(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        let teams: Vec<team::Model> = server
+            .get("/api/teams")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        let names: Vec<&str> = teams.iter().map(|t| t.name.as_str()).collect();
+        assert_eq_unordered!(names, vec!["Lightning", "Thunder", "Storm"]);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_admin_sees_only_child_teams(#[future] server: TestServer) {
+        let server = server.await;
+        // Mike Morgan -> Alex Morgan on Lightning only
+        let token = login(&server, "mike.morgan@email.com").await;
+        let teams: Vec<team::Model> = server
+            .get("/api/teams")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        let names: Vec<&str> = teams.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, vec!["Lightning"]);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_admin_sees_child_and_treasurer_teams(#[future] server: TestServer) {
+        let server = server.await;
+        // Ana Vieira -> Marta on Lightning+Thunder (no treasurer teams)
+        let token = login(&server, "ana.vieira@email.com").await;
+        let teams: Vec<team::Model> = server
+            .get("/api/teams")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        let names: Vec<&str> = teams.iter().map(|t| t.name.as_str()).collect();
+        assert_eq_unordered!(names, vec!["Lightning", "Thunder"]);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn list_teams_unauthenticated_returns_401(#[future] server: TestServer) {
+        let server = server.await;
+        server.get("/api/teams").await.assert_status_unauthorized();
+    }
+
+    // get_team
+
+    #[rstest]
+    #[tokio::test]
+    async fn admin_can_view_any_team(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        let team: team::Model = server
+            .get("/api/teams/2")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        assert_eq!(team.name, "Thunder");
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_admin_can_view_team_with_child(#[future] server: TestServer) {
+        let server = server.await;
+        // Mike Morgan -> Alex Morgan on Lightning (team 1)
+        let token = login(&server, "mike.morgan@email.com").await;
+        let team: team::Model = server
+            .get("/api/teams/1")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        assert_eq!(team.name, "Lightning");
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_admin_cannot_view_unrelated_team(#[future] server: TestServer) {
+        let server = server.await;
+        // Mike Morgan has no connection to Storm (team 3)
+        let token = login(&server, "mike.morgan@email.com").await;
+        server
+            .get("/api/teams/3")
+            .authorization_bearer(&token)
+            .await
+            .assert_status_forbidden();
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn nonexistent_team_returns_404(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        server
+            .get("/api/teams/999")
+            .authorization_bearer(&token)
+            .await
+            .assert_status_not_found();
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn get_team_unauthenticated_returns_401(#[future] server: TestServer) {
+        let server = server.await;
+        server
+            .get("/api/teams/1")
+            .await
+            .assert_status_unauthorized();
+    }
+}
