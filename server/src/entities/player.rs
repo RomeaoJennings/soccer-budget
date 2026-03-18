@@ -10,6 +10,8 @@ pub struct Model {
     pub first_name: String,
     pub last_name: String,
     pub number: i64,
+    #[sea_orm(has_many, via = "parent_to_player")]
+    pub parents: HasMany<super::parent::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

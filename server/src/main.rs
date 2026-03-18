@@ -1,13 +1,16 @@
 use std::fs;
 
 use anyhow::Context;
-use axum::routing::get;
+use axum::{routing::get, Router};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 use tracing::{debug, info};
 
-use crate::{instrumentation::setup_instrumentation, routes::player::player_routes};
+use crate::{
+    instrumentation::setup_instrumentation,
+    routes::{parent::parent_routes, player::player_routes},
+};
 
 mod entities;
 mod handlers;
@@ -23,7 +26,9 @@ struct AppState {
 async fn main() -> anyhow::Result<()> {
     setup_instrumentation();
 
-    let app = player_routes()
+    let app = Router::new()
+        .merge(player_routes())
+        .merge(parent_routes())
         .route("/health", get(|| async { "Healthy" }))
         .layer(TraceLayer::new_for_http())
         .with_state(setup_state().await?);
