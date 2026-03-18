@@ -68,9 +68,43 @@ pub async fn list_teams(
 }
 
 pub async fn get_team(
+    Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
     Path(team_id): Path<i64>,
 ) -> Result<Json<team::Model>, StatusCode> {
+    if !claims.is_admin {
+        let parent_id: i64 = claims.sub.parse().map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+        let player_ids: Vec<i64> = parent_to_player::Entity::find()
+            .filter(parent_to_player::Column::ParentId.eq(parent_id))
+            .all(&state.db)
+            .await
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+            .into_iter()
+            .map(|r| r.player_id)
+            .collect();
+
+        let has_child = team_to_player::Entity::find()
+            .filter(team_to_player::Column::TeamId.eq(team_id))
+            .filter(team_to_player::Column::PlayerId.is_in(player_ids))
+            .one(&state.db)
+            .await
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+            .is_some();
+
+        let is_treasurer = team_to_treasurer::Entity::find()
+            .filter(team_to_treasurer::Column::TeamId.eq(team_id))
+            .filter(team_to_treasurer::Column::ParentId.eq(parent_id))
+            .one(&state.db)
+            .await
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+            .is_some();
+
+        if !has_child && !is_treasurer {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    }
+
     let team = team::Entity::find_by_id(team_id)
         .one(&state.db)
         .await
