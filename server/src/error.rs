@@ -1,5 +1,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde_json::json;
 use tracing::error;
 
 pub enum AppError {
@@ -20,7 +22,7 @@ impl IntoResponse for AppError {
                 (StatusCode::INTERNAL_SERVER_ERROR, "internal error".into())
             }
         };
-        (status, message).into_response()
+        (status, Json(json!({ "error": message }))).into_response()
     }
 }
 
