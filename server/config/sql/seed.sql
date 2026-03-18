@@ -10,14 +10,14 @@ INSERT INTO players (first_name, last_name, number) VALUES
     ('Alexandra', 'Popp', 11),
     ('Christine', 'Sinclair', 12);
 
-INSERT INTO parents (first_name, last_name, phone, email, is_admin) VALUES
-    ('Carlos', 'Vieira', '555-0101', 'carlos.vieira@email.com', 1),
-    ('Ana', 'Vieira', '555-0102', 'ana.vieira@email.com', 0),
-    ('Mike', 'Morgan', '555-0201', 'mike.morgan@email.com', 0),
-    ('Pam', 'Morgan', '555-0202', 'pam.morgan@email.com', 0),
-    ('David', 'Kerr', '555-0301', 'david.kerr@email.com', 0),
-    ('Linda', 'Hegerberg', '555-0401', 'linda.hegerberg@email.com', 0),
-    ('Jean', 'Renard', '555-0501', 'jean.renard@email.com', 0);
+INSERT INTO parents (first_name, last_name, phone, email, password_hash, is_admin) VALUES
+    ('Carlos', 'Vieira', '555-0101', 'carlos.vieira@email.com', '{password_hash}', 1),
+    ('Ana', 'Vieira', '555-0102', 'ana.vieira@email.com', '{password_hash}', 0),
+    ('Mike', 'Morgan', '555-0201', 'mike.morgan@email.com', '{password_hash}', 0),
+    ('Pam', 'Morgan', '555-0202', 'pam.morgan@email.com', '{password_hash}', 0),
+    ('David', 'Kerr', '555-0301', 'david.kerr@email.com', '{password_hash}', 0),
+    ('Linda', 'Hegerberg', '555-0401', 'linda.hegerberg@email.com', '{password_hash}', 0),
+    ('Jean', 'Renard', '555-0501', 'jean.renard@email.com', '{password_hash}', 0);
 
 INSERT INTO parents_players (parent_id, player_id) VALUES
     (1, 1),  -- Carlos Vieira -> Marta

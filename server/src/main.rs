@@ -1,19 +1,11 @@
 use std::fs;
 
 use anyhow::Context;
-use axum::{routing::get, Router};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use tokio::net::TcpListener;
-use tower_http::trace::TraceLayer;
 use tracing::{debug, info};
 
-use crate::{
-    instrumentation::setup_instrumentation,
-    routes::{
-        auth::auth_routes, budget::budget_routes, parent::parent_routes,
-        player::player_routes, team::team_routes,
-    },
-};
+use crate::{instrumentation::setup_instrumentation, routes::create_router};
 
 mod auth;
 mod entities;
@@ -25,7 +17,7 @@ mod routes;
 mod test_utils;
 
 #[derive(Debug, Clone)]
-struct AppState {
+pub(crate) struct AppState {
     db: DatabaseConnection,
 }
 
@@ -33,16 +25,8 @@ struct AppState {
 async fn main() -> anyhow::Result<()> {
     setup_instrumentation();
 
-    let app = Router::new()
-        .merge(player_routes())
-        .merge(parent_routes())
-        .merge(auth_routes())
-        .merge(team_routes())
-        .merge(budget_routes())
-        .route("/health", get(|| async { "Healthy" }))
-        .layer(TraceLayer::new_for_http())
-        .with_state(setup_state().await?);
-
+    let app_state = setup_state().await?;
+    let app = create_router(app_state);
     let listener = TcpListener::bind("0.0.0.0:3000")
         .await
         .context("Unable to bind to port 3000")?;

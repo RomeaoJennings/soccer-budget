@@ -2,6 +2,7 @@ use std::fs;
 
 use argon2::password_hash::{rand_core::OsRng, SaltString};
 use argon2::{Argon2, PasswordHasher};
+use axum_test::TestServer;
 use rstest::fixture;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, Schema};
 
@@ -9,12 +10,30 @@ use crate::entities::{
     budget, budget_line_item, budget_to_player, parent, parent_to_player, player, team,
     team_to_player, team_to_treasurer,
 };
+use crate::routes::create_router;
+use crate::AppState;
 
 #[fixture]
 pub async fn db() -> DatabaseConnection {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     create_schema(&db).await;
+    seed_data(&db).await;
     db
+}
+
+#[fixture]
+pub async fn app_state(#[future] db: DatabaseConnection) -> AppState {
+    AppState { db: db.await }
+}
+
+#[fixture]
+pub async fn router(#[future] app_state: AppState) -> axum::Router {
+    create_router(app_state.await)
+}
+
+#[fixture]
+pub async fn server(#[future] router: axum::Router) -> TestServer {
+    TestServer::new(router.await).unwrap()
 }
 
 pub async fn create_schema(db: &DatabaseConnection) {
@@ -38,17 +57,19 @@ pub async fn create_schema(db: &DatabaseConnection) {
 }
 
 pub async fn seed_data(db: &DatabaseConnection) {
-    let sql = fs::read_to_string("./server/config/sql/seed.sql").unwrap();
-    db.execute_unprepared(&sql).await.unwrap();
-
-    let salt = SaltString::generate(&mut OsRng);
-    let hash = Argon2::default()
-        .hash_password(b"password123", &salt)
+    let hash = hash_password("password123");
+    let sql = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/config/sql/seed.sql"))
         .unwrap()
-        .to_string();
-    db.execute_unprepared(&format!("UPDATE parents SET password_hash = '{hash}'"))
-        .await
-        .unwrap();
+        .replace("{password_hash}", &hash);
+    db.execute_unprepared(&sql).await.unwrap();
+}
+
+fn hash_password(password: &str) -> String {
+    let salt = SaltString::generate(&mut OsRng);
+    Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .unwrap()
+        .to_string()
 }
 
 #[cfg(test)]

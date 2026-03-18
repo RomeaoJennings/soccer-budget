@@ -17,3 +17,4 @@ jsonwebtoken = { version = "10", features = ["rust_crypto"] }
 
 [dev-dependencies]
 rstest = "0.25"
+axum-test = "18"
