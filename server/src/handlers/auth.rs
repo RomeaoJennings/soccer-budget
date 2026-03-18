@@ -3,7 +3,11 @@ use axum::{extract::State, http::StatusCode, Json};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 
-use crate::{auth::create_token, entities::parent, AppState};
+use crate::{
+    auth::create_token,
+    entities::{parent, team_to_treasurer},
+    AppState,
+};
 
 #[derive(Deserialize)]
 pub struct LoginRequest {
@@ -34,6 +38,15 @@ pub async fn login(
         .verify_password(req.password.as_bytes(), &parsed_hash)
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
-    let token = create_token(parent.id, &parent.email)?;
+    let treasurer_team_ids: Vec<i64> = team_to_treasurer::Entity::find()
+        .filter(team_to_treasurer::Column::ParentId.eq(parent.id))
+        .all(&state.db)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .into_iter()
+        .map(|r| r.team_id)
+        .collect();
+
+    let token = create_token(parent.id, &parent.email, parent.is_admin, treasurer_team_ids)?;
     Ok(Json(LoginResponse { token }))
 }

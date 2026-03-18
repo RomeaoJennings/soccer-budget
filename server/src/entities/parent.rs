@@ -13,6 +13,7 @@ pub struct Model {
     pub email: String,
     #[serde(skip_serializing)]
     pub password_hash: String,
+    pub is_admin: bool,
     #[sea_orm(has_many, via = "parent_to_player")]
     pub players: HasMany<super::player::Entity>,
 }
