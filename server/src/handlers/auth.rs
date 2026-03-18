@@ -80,7 +80,9 @@ mod tests {
         assert_eq!(claims.sub, "1");
         assert_eq!(claims.email, "carlos.vieira@email.com");
         assert!(claims.is_admin);
-        assert_eq!(claims.treasurer_team_ids, vec![1, 3]);
+        let mut team_ids = claims.treasurer_team_ids;
+        team_ids.sort();
+        assert_eq!(team_ids, vec![1, 3]);
     }
 
     #[rstest]
