@@ -1,12 +1,13 @@
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    Json,
+    Extension, Json,
 };
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use tracing::error;
 
 use crate::{
+    auth::Claims,
     entities::{parent_to_player, team, team_to_player},
     AppState,
 };
@@ -36,9 +37,14 @@ pub async fn get_team(
 }
 
 pub async fn list_parent_teams(
+    Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
     Path(parent_id): Path<i64>,
 ) -> Result<Json<Vec<team::Model>>, StatusCode> {
+    if !claims.is_admin && claims.sub != parent_id.to_string() {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
     let player_ids: Vec<i64> = parent_to_player::Entity::find()
         .filter(parent_to_player::Column::ParentId.eq(parent_id))
         .all(&state.db)

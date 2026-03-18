@@ -1,10 +1,15 @@
-use axum::http::StatusCode;
-use jsonwebtoken::{encode, EncodingKey, Header};
+use axum::{
+    extract::Request,
+    http::{HeaderMap, StatusCode},
+    middleware::Next,
+    response::Response,
+};
+use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 
 const JWT_SECRET: &[u8] = b"dev-secret-do-not-use-in-production";
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Claims {
     pub sub: String,
     pub email: String,
@@ -29,4 +34,26 @@ pub fn create_token(
     };
     encode(&Header::default(), &claims, &EncodingKey::from_secret(JWT_SECRET))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+fn validate_token(headers: &HeaderMap) -> Result<Claims, StatusCode> {
+    let token = headers
+        .get("Authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    decode::<Claims>(
+        token,
+        &DecodingKey::from_secret(JWT_SECRET),
+        &Validation::default(),
+    )
+    .map(|data| data.claims)
+    .map_err(|_| StatusCode::UNAUTHORIZED)
+}
+
+pub async fn auth_middleware(mut request: Request, next: Next) -> Result<Response, StatusCode> {
+    let claims = validate_token(request.headers())?;
+    request.extensions_mut().insert(claims);
+    Ok(next.run(request).await)
 }
