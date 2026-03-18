@@ -47,6 +47,11 @@ pub async fn login(
         .map(|r| r.team_id)
         .collect();
 
-    let token = create_token(parent.id, &parent.email, parent.is_admin, treasurer_team_ids)?;
+    let token = create_token(
+        parent.id,
+        &parent.email,
+        parent.is_admin,
+        treasurer_team_ids,
+    )?;
     Ok(Json(LoginResponse { token }))
 }

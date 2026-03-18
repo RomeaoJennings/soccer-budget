@@ -32,8 +32,12 @@ pub fn create_token(
         treasurer_team_ids,
         exp,
     };
-    encode(&Header::default(), &claims, &EncodingKey::from_secret(JWT_SECRET))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    encode(
+        &Header::default(),
+        &claims,
+        &EncodingKey::from_secret(JWT_SECRET),
+    )
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 fn validate_token(headers: &HeaderMap) -> Result<Claims, StatusCode> {

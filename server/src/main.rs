@@ -67,11 +67,9 @@ async fn seed_passwords(db: &DatabaseConnection) -> anyhow::Result<()> {
         .hash_password(b"password123", &salt)
         .map_err(|e| anyhow::anyhow!("Failed to hash seed password: {e}"))?
         .to_string();
-    db.execute_unprepared(&format!(
-        "UPDATE parents SET password_hash = '{hash}'"
-    ))
-    .await
-    .context("Unable to seed passwords")?;
+    db.execute_unprepared(&format!("UPDATE parents SET password_hash = '{hash}'"))
+        .await
+        .context("Unable to seed passwords")?;
     debug!("Seed passwords hashed");
     Ok(())
 }
