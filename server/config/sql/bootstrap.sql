@@ -52,3 +52,44 @@ INSERT INTO parents_players (parent_id, player_id) VALUES
     (5, 3),  -- David Kerr -> Sam Kerr
     (6, 4),  -- Linda Hegerberg -> Ada Hegerberg
     (7, 5);  -- Jean Renard -> Wendie Renard
+
+CREATE TABLE IF NOT EXISTS teams (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS teams_players (
+    team_id NOT NULL,
+    player_id NOT NULL,
+    PRIMARY KEY (team_id, player_id),
+    FOREIGN KEY (team_id) REFERENCES teams(id),
+    FOREIGN KEY (player_id) REFERENCES players(id)
+);
+
+CREATE TABLE IF NOT EXISTS teams_treasurers (
+    team_id NOT NULL,
+    parent_id NOT NULL,
+    PRIMARY KEY (team_id, parent_id),
+    FOREIGN KEY (team_id) REFERENCES teams(id),
+    FOREIGN KEY (parent_id) REFERENCES parents(id)
+);
+
+INSERT INTO teams (name) VALUES
+    ('Lightning'),
+    ('Thunder');
+
+INSERT INTO teams_players (team_id, player_id) VALUES
+    (1, 1),  -- Lightning: Marta
+    (1, 2),  -- Lightning: Alex Morgan
+    (1, 3),  -- Lightning: Sam Kerr
+    (1, 7),  -- Lightning: Aitana Bonmati
+    (1, 8),  -- Lightning: Rose Lavelle
+    (2, 4),  -- Thunder: Ada Hegerberg
+    (2, 5),  -- Thunder: Wendie Renard
+    (2, 6),  -- Thunder: Lucy Bronze
+    (2, 9),  -- Thunder: Alexandra Popp
+    (2, 10); -- Thunder: Christine Sinclair
+
+INSERT INTO teams_treasurers (team_id, parent_id) VALUES
+    (1, 1),  -- Lightning treasurer: Carlos Vieira (child Marta on Lightning)
+    (2, 6);  -- Thunder treasurer: Linda Hegerberg (child Ada on Thunder)
