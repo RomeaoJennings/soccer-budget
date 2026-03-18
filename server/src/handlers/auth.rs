@@ -1,11 +1,11 @@
 use axum::{extract::State, http::StatusCode, Json};
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
-use tracing::error;
 
 use crate::{
     auth::create_token,
     entities::{invite_token, parent, team_to_treasurer},
+    log_err::LogErr,
     password,
     AppState,
 };
@@ -29,8 +29,7 @@ pub async fn login(
         .filter(parent::Column::Email.eq(&req.email))
         .one(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
     let password = req.password.clone();
@@ -41,8 +40,7 @@ pub async fn login(
         .filter(team_to_treasurer::Column::ParentId.eq(parent.id))
         .all(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .into_iter()
         .map(|r| r.team_id)
         .collect();
@@ -71,15 +69,13 @@ pub async fn register(
         .filter(invite_token::Column::Token.eq(&req.token))
         .one(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
     let parent = parent::Entity::find_by_id(token_record.parent_id)
         .one(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
     if parent.email != req.email {
@@ -93,14 +89,12 @@ pub async fn register(
     active
         .update(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     token_record
         .delete(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(StatusCode::OK)
 }

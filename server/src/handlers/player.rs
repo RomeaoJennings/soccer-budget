@@ -4,9 +4,8 @@ use axum::{
     Json,
 };
 use sea_orm::EntityTrait;
-use tracing::error;
 
-use crate::{entities::player, AppState};
+use crate::{entities::player, log_err::LogErr, AppState};
 
 pub async fn list_players(
     State(state): State<AppState>,
@@ -14,8 +13,7 @@ pub async fn list_players(
     let players = player::Entity::find()
         .all(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(players))
 }
 
@@ -26,8 +24,7 @@ pub async fn get_player(
     let player = player::Entity::find_by_id(player_id)
         .one(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
     Ok(Json(player))
 }

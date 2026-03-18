@@ -5,11 +5,11 @@ use axum::{
 };
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
-use tracing::error;
 
 use crate::{
     auth::Claims,
     entities::{budget, budget_line_item, budget_to_player, parent_to_player},
+    log_err::LogErr,
     AppState,
 };
 
@@ -60,8 +60,7 @@ pub async fn create_budget(
     let inserted = new_budget
         .insert(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let mut line_items = Vec::new();
     for item in spec.line_items {
@@ -74,8 +73,7 @@ pub async fn create_budget(
         let inserted_li = li
             .insert(&state.db)
             .await
-            .inspect_err(|e| error!("{e:?}"))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
         line_items.push(LineItem {
             id: inserted_li.id,
             description: inserted_li.description,
@@ -90,8 +88,7 @@ pub async fn create_budget(
         };
         bp.insert(&state.db)
             .await
-            .inspect_err(|e| error!("{e:?}"))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
     }
 
     Ok((
@@ -119,8 +116,7 @@ pub async fn list_team_budgets(
             .filter(parent_to_player::Column::ParentId.eq(parent_id))
             .all(&state.db)
             .await
-            .inspect_err(|e| error!("{e:?}"))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
             .into_iter()
             .map(|r| r.player_id)
             .collect();
@@ -129,8 +125,7 @@ pub async fn list_team_budgets(
             .filter(budget_to_player::Column::PlayerId.is_in(player_ids))
             .all(&state.db)
             .await
-            .inspect_err(|e| error!("{e:?}"))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
             .into_iter()
             .map(|r| r.budget_id)
             .collect();
@@ -140,8 +135,7 @@ pub async fn list_team_budgets(
             .filter(budget::Column::Id.is_in(budget_ids))
             .all(&state.db)
             .await
-            .inspect_err(|e| error!("{e:?}"))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
         return build_budgets(&state, budgets).await;
     }
@@ -150,8 +144,7 @@ pub async fn list_team_budgets(
         .filter(budget::Column::TeamId.eq(team_id))
         .all(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     build_budgets(&state, budgets).await
 }
@@ -166,15 +159,13 @@ async fn build_budgets(
             .filter(budget_line_item::Column::BudgetId.eq(b.id))
             .all(&state.db)
             .await
-            .inspect_err(|e| error!("{e:?}"))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
         let players = budget_to_player::Entity::find()
             .filter(budget_to_player::Column::BudgetId.eq(b.id))
             .all(&state.db)
             .await
-            .inspect_err(|e| error!("{e:?}"))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
         results.push(Budget {
             id: b.id,

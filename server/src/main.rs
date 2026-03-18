@@ -11,6 +11,7 @@ mod auth;
 mod entities;
 mod handlers;
 mod instrumentation;
+mod log_err;
 mod password;
 mod routes;
 

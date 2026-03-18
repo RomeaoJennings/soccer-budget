@@ -5,11 +5,11 @@ use axum::{
 };
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
-use tracing::error;
 
 use crate::{
     auth::Claims,
     entities::{invite_token, parent, parent_to_player, team, team_to_player},
+    log_err::LogErr,
     AppState,
 };
 
@@ -71,8 +71,7 @@ pub async fn create_parent(
     }
     .insert(&state.db)
     .await
-    .inspect_err(|e| error!("{e:?}"))
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let token = uuid::Uuid::new_v4().to_string();
     invite_token::ActiveModel {
@@ -82,8 +81,7 @@ pub async fn create_parent(
     }
     .insert(&state.db)
     .await
-    .inspect_err(|e| error!("{e:?}"))
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok((
         StatusCode::CREATED,
@@ -100,8 +98,7 @@ pub async fn list_parents(
     let parents = parent::Entity::find()
         .all(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(parents.into_iter().map(Parent::from).collect()))
 }
 
@@ -112,8 +109,7 @@ pub async fn get_parent(
     let parent = parent::Entity::find_by_id(parent_id)
         .one(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
     Ok(Json(parent.into()))
 }
@@ -130,16 +126,14 @@ pub async fn list_parent_teams(
     parent::Entity::find_by_id(parent_id)
         .one(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
     let player_ids: Vec<i64> = parent_to_player::Entity::find()
         .filter(parent_to_player::Column::ParentId.eq(parent_id))
         .all(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .into_iter()
         .map(|r| r.player_id)
         .collect();
@@ -148,8 +142,7 @@ pub async fn list_parent_teams(
         .filter(team_to_player::Column::PlayerId.is_in(player_ids))
         .all(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
         .into_iter()
         .map(|r| r.team_id)
         .collect();
@@ -158,8 +151,7 @@ pub async fn list_parent_teams(
         .filter(team::Column::Id.is_in(team_ids))
         .all(&state.db)
         .await
-        .inspect_err(|e| error!("{e:?}"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Json(teams))
 }
