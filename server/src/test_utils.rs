@@ -1,9 +1,17 @@
-use sea_orm::{ConnectionTrait, DatabaseConnection, Schema};
+use rstest::fixture;
+use sea_orm::{ConnectionTrait, Database, DatabaseConnection, Schema};
 
 use crate::entities::{
     budget, budget_line_item, budget_to_player, parent, parent_to_player, player, team,
     team_to_player, team_to_treasurer,
 };
+
+#[fixture]
+pub async fn db() -> DatabaseConnection {
+    let db = Database::connect("sqlite::memory:").await.unwrap();
+    create_schema(&db).await;
+    db
+}
 
 pub async fn create_schema(db: &DatabaseConnection) {
     let backend = db.get_database_backend();
