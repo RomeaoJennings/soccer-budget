@@ -1,5 +1,3 @@
-use argon2::password_hash::{rand_core::OsRng, SaltString};
-use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use axum::{extract::State, http::StatusCode, Json};
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
@@ -7,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     auth::create_token,
     entities::{invite_token, parent, team_to_treasurer},
+    password,
     AppState,
 };
 
@@ -34,13 +33,7 @@ pub async fn login(
 
     let password = req.password.clone();
     let hash_string = parent.password_hash.clone();
-    tokio::task::spawn_blocking(move || {
-        let parsed = PasswordHash::new(&hash_string).unwrap();
-        Argon2::default().verify_password(password.as_bytes(), &parsed)
-    })
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    password::verify_password(password, hash_string).await?;
 
     let treasurer_team_ids: Vec<i64> = team_to_treasurer::Entity::find()
         .filter(team_to_treasurer::Column::ParentId.eq(parent.id))
@@ -88,16 +81,7 @@ pub async fn register(
         return Err(StatusCode::UNAUTHORIZED);
     }
 
-    let password = req.password.clone();
-    let hash = tokio::task::spawn_blocking(move || {
-        let salt = SaltString::generate(&mut OsRng);
-        Argon2::default()
-            .hash_password(password.as_bytes(), &salt)
-            .unwrap()
-            .to_string()
-    })
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let hash = password::hash_password(req.password.clone()).await?;
 
     let mut active: parent::ActiveModel = parent.into();
     active.password_hash = Set(hash);
