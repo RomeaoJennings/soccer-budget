@@ -74,3 +74,17 @@ async fn bootstrap_db(db: &DatabaseConnection) -> anyhow::Result<()> {
         .context("Unable to execute bootstrap sql")?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+    use sea_orm::DatabaseConnection;
+
+    use crate::test_utils::db;
+
+    #[rstest]
+    #[tokio::test]
+    async fn schema_loads(#[future] db: DatabaseConnection) {
+        let _db = db.await;
+    }
+}
