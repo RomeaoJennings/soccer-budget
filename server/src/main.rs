@@ -23,6 +23,9 @@ mod handlers;
 mod instrumentation;
 mod routes;
 
+#[cfg(test)]
+mod test_utils;
+
 #[derive(Debug, Clone)]
 struct AppState {
     db: DatabaseConnection,
