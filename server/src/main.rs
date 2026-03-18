@@ -11,7 +11,10 @@ use tracing::{debug, info};
 
 use crate::{
     instrumentation::setup_instrumentation,
-    routes::{auth::auth_routes, parent::parent_routes, player::player_routes, team::team_routes},
+    routes::{
+        auth::auth_routes, budget::budget_routes, parent::parent_routes,
+        player::player_routes, team::team_routes,
+    },
 };
 
 mod auth;
@@ -34,6 +37,7 @@ async fn main() -> anyhow::Result<()> {
         .merge(parent_routes())
         .merge(auth_routes())
         .merge(team_routes())
+        .merge(budget_routes())
         .route("/health", get(|| async { "Healthy" }))
         .layer(TraceLayer::new_for_http())
         .with_state(setup_state().await?);

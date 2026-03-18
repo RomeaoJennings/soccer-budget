@@ -98,3 +98,26 @@ INSERT INTO teams_treasurers (team_id, parent_id) VALUES
     (1, 1),  -- Lightning treasurer: Carlos Vieira (child Marta on Lightning)
     (2, 6),  -- Thunder treasurer: Linda Hegerberg (child Ada on Thunder)
     (3, 1);  -- Storm treasurer: Carlos Vieira (child Lucy Bronze on Storm)
+
+CREATE TABLE IF NOT EXISTS budgets (
+    id INTEGER PRIMARY KEY,
+    team_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    FOREIGN KEY (team_id) REFERENCES teams(id)
+);
+
+CREATE TABLE IF NOT EXISTS budget_line_items (
+    id INTEGER PRIMARY KEY,
+    budget_id INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    cost_cents INTEGER NOT NULL,
+    FOREIGN KEY (budget_id) REFERENCES budgets(id)
+);
+
+CREATE TABLE IF NOT EXISTS budgets_players (
+    budget_id INTEGER NOT NULL,
+    player_id INTEGER NOT NULL,
+    PRIMARY KEY (budget_id, player_id),
+    FOREIGN KEY (budget_id) REFERENCES budgets(id),
+    FOREIGN KEY (player_id) REFERENCES players(id)
+);
