@@ -61,6 +61,7 @@ pub async fn login(
 
 #[cfg(test)]
 mod tests {
+    use assert_unordered::assert_eq_unordered;
     use axum_test::TestServer;
     use rstest::rstest;
     use serde_json::json;
@@ -80,9 +81,7 @@ mod tests {
         assert_eq!(claims.sub, "1");
         assert_eq!(claims.email, "carlos.vieira@email.com");
         assert!(claims.is_admin);
-        let mut team_ids = claims.treasurer_team_ids;
-        team_ids.sort();
-        assert_eq!(team_ids, vec![1, 3]);
+        assert_eq_unordered!(claims.treasurer_team_ids, vec![1, 3]);
     }
 
     #[rstest]
