@@ -45,6 +45,13 @@ pub async fn list_parent_teams(
         return Err(StatusCode::FORBIDDEN);
     }
 
+    parent::Entity::find_by_id(parent_id)
+        .one(&state.db)
+        .await
+        .inspect_err(|e| error!("{e:?}"))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+
     let player_ids: Vec<i64> = parent_to_player::Entity::find()
         .filter(parent_to_player::Column::ParentId.eq(parent_id))
         .all(&state.db)
@@ -136,6 +143,18 @@ mod tests {
             .authorization_bearer(&token)
             .await
             .assert_status_forbidden();
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn nonexistent_parent_returns_404(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        server
+            .get("/api/parents/999/teams")
+            .authorization_bearer(&token)
+            .await
+            .assert_status_not_found();
     }
 
     #[rstest]
