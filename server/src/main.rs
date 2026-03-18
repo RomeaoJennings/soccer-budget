@@ -19,7 +19,7 @@ mod test_utils;
 
 #[derive(Debug, Clone)]
 pub(crate) struct AppState {
-    db: DatabaseConnection,
+    pub(crate) db: DatabaseConnection,
 }
 
 #[tokio::main]
