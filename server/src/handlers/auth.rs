@@ -68,7 +68,7 @@ mod tests {
     use crate::test_utils::server;
 
     #[rstest]
-    #[tokio::test(flavor = "multi_thread")]
+    #[tokio::test]
     async fn login_succeeds_with_correct_password(#[future] server: TestServer) {
         let server = server.await;
         let response = server
@@ -79,7 +79,7 @@ mod tests {
     }
 
     #[rstest]
-    #[tokio::test(flavor = "multi_thread")]
+    #[tokio::test]
     async fn login_fails_with_wrong_password(#[future] server: TestServer) {
         let server = server.await;
         let response = server
@@ -90,7 +90,7 @@ mod tests {
     }
 
     #[rstest]
-    #[tokio::test(flavor = "multi_thread")]
+    #[tokio::test]
     async fn login_fails_with_unknown_email(#[future] server: TestServer) {
         let server = server.await;
         let response = server
