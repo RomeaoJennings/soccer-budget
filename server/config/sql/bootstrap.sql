@@ -46,6 +46,7 @@ INSERT INTO parents (first_name, last_name, phone, email) VALUES
 
 INSERT INTO parents_players (parent_id, player_id) VALUES
     (1, 1),  -- Carlos Vieira -> Marta
+    (1, 6),  -- Carlos Vieira -> Lucy Bronze
     (2, 1),  -- Ana Vieira -> Marta
     (3, 2),  -- Mike Morgan -> Alex Morgan
     (4, 2),  -- Pam Morgan -> Alex Morgan
@@ -76,7 +77,8 @@ CREATE TABLE IF NOT EXISTS teams_treasurers (
 
 INSERT INTO teams (name) VALUES
     ('Lightning'),
-    ('Thunder');
+    ('Thunder'),
+    ('Storm');
 
 INSERT INTO teams_players (team_id, player_id) VALUES
     (1, 1),  -- Lightning: Marta
@@ -84,12 +86,14 @@ INSERT INTO teams_players (team_id, player_id) VALUES
     (1, 3),  -- Lightning: Sam Kerr
     (1, 7),  -- Lightning: Aitana Bonmati
     (1, 8),  -- Lightning: Rose Lavelle
+    (2, 1),  -- Thunder: Marta
     (2, 4),  -- Thunder: Ada Hegerberg
     (2, 5),  -- Thunder: Wendie Renard
-    (2, 6),  -- Thunder: Lucy Bronze
     (2, 9),  -- Thunder: Alexandra Popp
-    (2, 10); -- Thunder: Christine Sinclair
+    (2, 10), -- Thunder: Christine Sinclair
+    (3, 6);  -- Storm: Lucy Bronze
 
 INSERT INTO teams_treasurers (team_id, parent_id) VALUES
     (1, 1),  -- Lightning treasurer: Carlos Vieira (child Marta on Lightning)
-    (2, 6);  -- Thunder treasurer: Linda Hegerberg (child Ada on Thunder)
+    (2, 6),  -- Thunder treasurer: Linda Hegerberg (child Ada on Thunder)
+    (3, 1);  -- Storm treasurer: Carlos Vieira (child Lucy Bronze on Storm)
