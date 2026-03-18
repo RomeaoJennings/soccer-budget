@@ -1,19 +1,69 @@
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    Json,
+    Extension, Json,
 };
-use sea_orm::EntityTrait;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
-use crate::{entities::team, log_err::LogErr, AppState};
+use crate::{
+    auth::Claims,
+    entities::{parent_to_player, team, team_to_player, team_to_treasurer},
+    log_err::LogErr,
+    AppState,
+};
 
 pub async fn list_teams(
+    Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<team::Model>>, StatusCode> {
+    if claims.is_admin {
+        let teams = team::Entity::find()
+            .all(&state.db)
+            .await
+            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+        return Ok(Json(teams));
+    }
+
+    let parent_id: i64 = claims.sub.parse().map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    let player_ids: Vec<i64> = parent_to_player::Entity::find()
+        .filter(parent_to_player::Column::ParentId.eq(parent_id))
+        .all(&state.db)
+        .await
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+        .into_iter()
+        .map(|r| r.player_id)
+        .collect();
+
+    let child_team_ids: Vec<i64> = team_to_player::Entity::find()
+        .filter(team_to_player::Column::PlayerId.is_in(player_ids))
+        .all(&state.db)
+        .await
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+        .into_iter()
+        .map(|r| r.team_id)
+        .collect();
+
+    let treasurer_team_ids: Vec<i64> = team_to_treasurer::Entity::find()
+        .filter(team_to_treasurer::Column::ParentId.eq(parent_id))
+        .all(&state.db)
+        .await
+        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+        .into_iter()
+        .map(|r| r.team_id)
+        .collect();
+
+    let mut all_ids = child_team_ids;
+    all_ids.extend(treasurer_team_ids);
+    all_ids.sort();
+    all_ids.dedup();
+
     let teams = team::Entity::find()
+        .filter(team::Column::Id.is_in(all_ids))
         .all(&state.db)
         .await
         .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+
     Ok(Json(teams))
 }
 

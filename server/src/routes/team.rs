@@ -1,6 +1,7 @@
-use axum::{routing::get, Router};
+use axum::{middleware, routing::get, Router};
 
 use crate::{
+    auth::auth_middleware,
     handlers::team::{get_team, list_teams},
     AppState,
 };
@@ -9,4 +10,5 @@ pub fn team_routes() -> Router<AppState> {
     Router::new()
         .route("/api/teams", get(list_teams))
         .route("/api/teams/{team_id}", get(get_team))
+        .layer(middleware::from_fn(auth_middleware))
 }
