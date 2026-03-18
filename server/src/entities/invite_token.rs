@@ -1,0 +1,16 @@
+use sea_orm::entity::prelude::*;
+use serde::Serialize;
+
+#[sea_orm::model]
+#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize)]
+#[sea_orm(table_name = "invite_tokens")]
+pub struct Model {
+    #[sea_orm(primary_key)]
+    pub id: i64,
+    #[sea_orm(unique)]
+    pub parent_id: i64,
+    #[sea_orm(unique)]
+    pub token: String,
+}
+
+impl ActiveModelBehavior for ActiveModel {}

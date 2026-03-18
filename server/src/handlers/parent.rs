@@ -3,14 +3,73 @@ use axum::{
     http::StatusCode,
     Extension, Json,
 };
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use serde::{Deserialize, Serialize};
 use tracing::error;
 
 use crate::{
     auth::Claims,
-    entities::{parent, parent_to_player, team, team_to_player},
+    entities::{invite_token, parent, parent_to_player, team, team_to_player},
     AppState,
 };
+
+#[derive(Deserialize)]
+pub struct CreateParentSpec {
+    pub first_name: String,
+    pub last_name: String,
+    pub phone: String,
+    pub email: String,
+}
+
+#[derive(Serialize)]
+pub struct CreateParentResponse {
+    #[serde(flatten)]
+    pub parent: parent::Model,
+    pub invite_token: String,
+}
+
+pub async fn create_parent(
+    Extension(claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Json(spec): Json<CreateParentSpec>,
+) -> Result<(StatusCode, Json<CreateParentResponse>), StatusCode> {
+    if !claims.is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
+
+    let parent = parent::ActiveModel {
+        first_name: Set(spec.first_name),
+        last_name: Set(spec.last_name),
+        phone: Set(spec.phone),
+        email: Set(spec.email),
+        password_hash: Set(String::new()),
+        is_admin: Set(false),
+        ..Default::default()
+    }
+    .insert(&state.db)
+    .await
+    .inspect_err(|e| error!("{e:?}"))
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let token = uuid::Uuid::new_v4().to_string();
+    invite_token::ActiveModel {
+        parent_id: Set(parent.id),
+        token: Set(token.clone()),
+        ..Default::default()
+    }
+    .insert(&state.db)
+    .await
+    .inspect_err(|e| error!("{e:?}"))
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(CreateParentResponse {
+            parent,
+            invite_token: token,
+        }),
+    ))
+}
 
 pub async fn list_parents(
     State(state): State<AppState>,
@@ -101,6 +160,52 @@ mod tests {
             .as_str()
             .unwrap()
             .to_string()
+    }
+
+    fn admin_token(server: &TestServer) -> impl std::future::Future<Output = String> + '_ {
+        login(server, "carlos.vieira@email.com")
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn admin_can_create_parent(#[future] server: TestServer) {
+        let server = server.await;
+        let token = admin_token(&server).await;
+        let response = server
+            .post("/api/parents")
+            .authorization_bearer(&token)
+            .json(&json!({
+                "first_name": "New",
+                "last_name": "Parent",
+                "phone": "555-9999",
+                "email": "new.parent@email.com"
+            }))
+            .await;
+        response.assert_status(axum::http::StatusCode::CREATED);
+        let body: serde_json::Value = response.json();
+        assert_eq!(body["first_name"], "New");
+        assert_eq!(body["last_name"], "Parent");
+        assert_eq!(body["email"], "new.parent@email.com");
+        assert!(body["invite_token"].as_str().unwrap().len() > 0);
+        assert!(body.get("password_hash").is_none());
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_admin_cannot_create_parent(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "mike.morgan@email.com").await;
+        server
+            .post("/api/parents")
+            .authorization_bearer(&token)
+            .json(&json!({
+                "first_name": "New",
+                "last_name": "Parent",
+                "phone": "555-9999",
+                "email": "new.parent@email.com"
+            }))
+            .await
+            .assert_status_forbidden();
     }
 
     #[rstest]

@@ -66,3 +66,10 @@ CREATE TABLE IF NOT EXISTS budgets_players (
     FOREIGN KEY (budget_id) REFERENCES budgets(id),
     FOREIGN KEY (player_id) REFERENCES players(id)
 );
+
+CREATE TABLE IF NOT EXISTS invite_tokens (
+    id INTEGER PRIMARY KEY,
+    parent_id INTEGER NOT NULL UNIQUE,
+    token TEXT NOT NULL UNIQUE,
+    FOREIGN KEY (parent_id) REFERENCES parents(id)
+);

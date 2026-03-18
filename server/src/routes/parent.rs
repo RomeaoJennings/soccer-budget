@@ -1,8 +1,8 @@
-use axum::{middleware, routing::get, Router};
+use axum::{middleware, routing::get, routing::post, Router};
 
 use crate::{
     auth::auth_middleware,
-    handlers::parent::{get_parent, list_parent_teams, list_parents},
+    handlers::parent::{create_parent, get_parent, list_parent_teams, list_parents},
     AppState,
 };
 
@@ -13,5 +13,9 @@ pub fn parent_routes() -> Router<AppState> {
         .route(
             "/api/parents/{parent_id}/teams",
             get(list_parent_teams).layer(middleware::from_fn(auth_middleware)),
+        )
+        .route(
+            "/api/parents",
+            post(create_parent).layer(middleware::from_fn(auth_middleware)),
         )
 }

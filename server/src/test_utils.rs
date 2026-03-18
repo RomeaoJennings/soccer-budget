@@ -7,8 +7,8 @@ use rstest::fixture;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, Schema};
 
 use crate::entities::{
-    budget, budget_line_item, budget_to_player, parent, parent_to_player, player, team,
-    team_to_player, team_to_treasurer,
+    budget, budget_line_item, budget_to_player, invite_token, parent, parent_to_player, player,
+    team, team_to_player, team_to_treasurer,
 };
 use crate::routes::create_router;
 use crate::AppState;
@@ -49,6 +49,7 @@ pub async fn create_schema(db: &DatabaseConnection) {
         schema.create_table_from_entity(budget::Entity),
         schema.create_table_from_entity(budget_line_item::Entity),
         schema.create_table_from_entity(budget_to_player::Entity),
+        schema.create_table_from_entity(invite_token::Entity),
     ] {
         db.execute_unprepared(&backend.build(&stmt).to_string())
             .await
