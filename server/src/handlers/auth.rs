@@ -122,7 +122,7 @@ mod tests {
             .await;
         let body: super::LoginResponse = response.json();
         let claims = crate::auth::validate_token_str(&body.token).unwrap();
-        assert_eq!(claims.sub, "1");
+        assert_eq!(claims.sub, 1);
         assert_eq!(claims.email, "carlos.vieira@email.com");
         assert!(claims.is_admin);
         assert_eq_unordered!(claims.treasurer_team_ids, vec![1, 3]);

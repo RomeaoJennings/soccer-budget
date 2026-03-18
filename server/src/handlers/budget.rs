@@ -112,7 +112,7 @@ pub async fn list_team_budgets(
     State(state): State<AppState>,
     Path(team_id): Path<i64>,
 ) -> Result<Json<Vec<Budget>>, StatusCode> {
-    let parent_id: i64 = claims.sub.parse().map_err(|_| StatusCode::UNAUTHORIZED)?;
+    let parent_id = claims.sub;
     let is_treasurer = claims.treasurer_team_ids.contains(&team_id);
 
     if !claims.is_admin && !is_treasurer {

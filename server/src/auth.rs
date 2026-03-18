@@ -11,7 +11,7 @@ const JWT_SECRET: &[u8] = b"dev-secret-do-not-use-in-production";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Claims {
-    pub sub: String,
+    pub sub: i64,
     pub email: String,
     pub is_admin: bool,
     pub treasurer_team_ids: Vec<i64>,
@@ -26,7 +26,7 @@ pub fn create_token(
 ) -> Result<String, StatusCode> {
     let exp = jsonwebtoken::get_current_timestamp() as usize + 24 * 60 * 60;
     let claims = Claims {
-        sub: parent_id.to_string(),
+        sub: parent_id,
         email: email.to_owned(),
         is_admin,
         treasurer_team_ids,

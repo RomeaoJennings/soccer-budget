@@ -32,7 +32,7 @@ pub async fn get_player(
     Path(player_id): Path<i64>,
 ) -> Result<Json<player::Model>, StatusCode> {
     if !claims.is_admin {
-        let parent_id: i64 = claims.sub.parse().map_err(|_| StatusCode::UNAUTHORIZED)?;
+        let parent_id = claims.sub;
 
         let is_parent = parent_to_player::Entity::find()
             .filter(parent_to_player::Column::ParentId.eq(parent_id))
@@ -80,21 +80,9 @@ pub async fn get_player(
 mod tests {
     use axum_test::TestServer;
     use rstest::rstest;
-    use serde_json::json;
 
     use crate::entities::player;
-    use crate::test_utils::server;
-
-    async fn login(server: &TestServer, email: &str) -> String {
-        let resp = server
-            .post("/api/auth/login")
-            .json(&json!({"email": email, "password": "password123"}))
-            .await;
-        resp.json::<serde_json::Value>()["token"]
-            .as_str()
-            .unwrap()
-            .to_string()
-    }
+    use crate::test_utils::{login, server};
 
     // list_players
 

@@ -24,7 +24,7 @@ pub async fn list_teams(
         return Ok(Json(teams));
     }
 
-    let parent_id: i64 = claims.sub.parse().map_err(|_| StatusCode::UNAUTHORIZED)?;
+    let parent_id = claims.sub;
 
     let player_ids: Vec<i64> = parent_to_player::Entity::find()
         .filter(parent_to_player::Column::ParentId.eq(parent_id))
@@ -73,7 +73,7 @@ pub async fn get_team(
     Path(team_id): Path<i64>,
 ) -> Result<Json<team::Model>, StatusCode> {
     if !claims.is_admin {
-        let parent_id: i64 = claims.sub.parse().map_err(|_| StatusCode::UNAUTHORIZED)?;
+        let parent_id = claims.sub;
 
         let player_ids: Vec<i64> = parent_to_player::Entity::find()
             .filter(parent_to_player::Column::ParentId.eq(parent_id))
@@ -118,21 +118,9 @@ mod tests {
     use assert_unordered::assert_eq_unordered;
     use axum_test::TestServer;
     use rstest::rstest;
-    use serde_json::json;
 
     use crate::entities::team;
-    use crate::test_utils::server;
-
-    async fn login(server: &TestServer, email: &str) -> String {
-        let resp = server
-            .post("/api/auth/login")
-            .json(&json!({"email": email, "password": "password123"}))
-            .await;
-        resp.json::<serde_json::Value>()["token"]
-            .as_str()
-            .unwrap()
-            .to_string()
-    }
+    use crate::test_utils::{login, server};
 
     // list_teams
 

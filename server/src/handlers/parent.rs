@@ -123,7 +123,7 @@ pub async fn list_parent_teams(
     State(state): State<AppState>,
     Path(parent_id): Path<i64>,
 ) -> Result<Json<Vec<team::Model>>, StatusCode> {
-    if !claims.is_admin && claims.sub != parent_id.to_string() {
+    if !claims.is_admin && claims.sub != parent_id {
         return Err(StatusCode::FORBIDDEN);
     }
 
@@ -168,21 +168,10 @@ mod tests {
     use serde_json::json;
 
     use crate::entities::team;
-    use crate::test_utils::server;
+    use crate::test_utils::{login, server};
 
-    async fn login(server: &TestServer, email: &str) -> String {
-        let resp = server
-            .post("/api/auth/login")
-            .json(&json!({"email": email, "password": "password123"}))
-            .await;
-        resp.json::<serde_json::Value>()["token"]
-            .as_str()
-            .unwrap()
-            .to_string()
-    }
-
-    fn admin_token(server: &TestServer) -> impl std::future::Future<Output = String> + '_ {
-        login(server, "carlos.vieira@email.com")
+    async fn admin_token(server: &TestServer) -> String {
+        login(server, "carlos.vieira@email.com").await
     }
 
     #[rstest]

@@ -79,6 +79,17 @@ fn hash_password(password: &str) -> String {
         .to_string()
 }
 
+pub async fn login(server: &TestServer, email: &str) -> String {
+    let resp = server
+        .post("/api/auth/login")
+        .json(&serde_json::json!({"email": email, "password": "password123"}))
+        .await;
+    resp.json::<serde_json::Value>()["token"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
