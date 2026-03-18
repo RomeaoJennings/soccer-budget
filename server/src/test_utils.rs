@@ -57,7 +57,9 @@ pub async fn create_schema(db: &DatabaseConnection) {
 }
 
 pub async fn seed_data(db: &DatabaseConnection) {
-    let hash = hash_password("password123");
+    let hash = tokio::task::spawn_blocking(|| hash_password("password123"))
+        .await
+        .unwrap();
     let sql = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/config/sql/seed.sql"))
         .unwrap()
         .replace("{password_hash}", &hash);
@@ -66,8 +68,12 @@ pub async fn seed_data(db: &DatabaseConnection) {
 
 fn hash_password(password: &str) -> String {
     let salt = SaltString::generate(&mut OsRng);
-    Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
+    Argon2::new(
+        argon2::Algorithm::Argon2id,
+        argon2::Version::V0x13,
+        argon2::Params::new(1024, 1, 1, None).unwrap(),
+    )
+    .hash_password(password.as_bytes(), &salt)
         .unwrap()
         .to_string()
 }

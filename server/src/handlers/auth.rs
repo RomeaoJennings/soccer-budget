@@ -31,12 +31,15 @@ pub async fn login(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    let parsed_hash =
-        PasswordHash::new(&parent.password_hash).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    Argon2::default()
-        .verify_password(req.password.as_bytes(), &parsed_hash)
-        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    let password = req.password.clone();
+    let hash_string = parent.password_hash.clone();
+    tokio::task::spawn_blocking(move || {
+        let parsed = PasswordHash::new(&hash_string).unwrap();
+        Argon2::default().verify_password(password.as_bytes(), &parsed)
+    })
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
     let treasurer_team_ids: Vec<i64> = team_to_treasurer::Entity::find()
         .filter(team_to_treasurer::Column::ParentId.eq(parent.id))
@@ -54,4 +57,46 @@ pub async fn login(
         treasurer_team_ids,
     )?;
     Ok(Json(LoginResponse { token }))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum_test::TestServer;
+    use rstest::rstest;
+    use serde_json::json;
+
+    use crate::test_utils::server;
+
+    #[rstest]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn login_succeeds_with_correct_password(#[future] server: TestServer) {
+        let server = server.await;
+        let response = server
+            .post("/api/auth/login")
+            .json(&json!({"email": "carlos.vieira@email.com", "password": "password123"}))
+            .await;
+        response.assert_status_ok();
+    }
+
+    #[rstest]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn login_fails_with_wrong_password(#[future] server: TestServer) {
+        let server = server.await;
+        let response = server
+            .post("/api/auth/login")
+            .json(&json!({"email": "carlos.vieira@email.com", "password": "wrong"}))
+            .await;
+        response.assert_status_unauthorized();
+    }
+
+    #[rstest]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn login_fails_with_unknown_email(#[future] server: TestServer) {
+        let server = server.await;
+        let response = server
+            .post("/api/auth/login")
+            .json(&json!({"email": "nobody@email.com", "password": "password123"}))
+            .await;
+        response.assert_status_unauthorized();
+    }
 }
