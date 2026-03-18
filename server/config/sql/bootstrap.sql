@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS parents (
     first_name TEXT NOT NULL,
     last_name TEXT NOT NULL,
     phone TEXT NOT NULL,
-    email TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL DEFAULT '',
     is_admin BOOLEAN NOT NULL DEFAULT 0
 );

@@ -10,6 +10,7 @@ pub struct Model {
     pub first_name: String,
     pub last_name: String,
     pub phone: String,
+    #[sea_orm(unique)]
     pub email: String,
     #[serde(skip_serializing)]
     pub password_hash: String,
