@@ -283,4 +283,90 @@ mod tests {
             .await
             .assert_status_unauthorized();
     }
+
+    // list_parents
+
+    #[rstest]
+    #[tokio::test]
+    async fn admin_can_list_parents(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        let parents: Vec<serde_json::Value> = server
+            .get("/api/parents")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        assert_eq!(parents.len(), 7);
+        assert!(parents[0].get("password_hash").is_none());
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_admin_cannot_list_parents(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "mike.morgan@email.com").await;
+        server
+            .get("/api/parents")
+            .authorization_bearer(&token)
+            .await
+            .assert_status_forbidden();
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn list_parents_unauthenticated_returns_401(#[future] server: TestServer) {
+        let server = server.await;
+        server.get("/api/parents").await.assert_status_unauthorized();
+    }
+
+    // get_parent
+
+    #[rstest]
+    #[tokio::test]
+    async fn admin_can_get_parent(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        let parent: serde_json::Value = server
+            .get("/api/parents/3")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        assert_eq!(parent["first_name"], "Mike");
+        assert_eq!(parent["last_name"], "Morgan");
+        assert!(parent.get("password_hash").is_none());
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_admin_cannot_get_parent(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "mike.morgan@email.com").await;
+        server
+            .get("/api/parents/1")
+            .authorization_bearer(&token)
+            .await
+            .assert_status_forbidden();
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn get_nonexistent_parent_returns_404(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        server
+            .get("/api/parents/999")
+            .authorization_bearer(&token)
+            .await
+            .assert_status_not_found();
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn get_parent_unauthenticated_returns_401(#[future] server: TestServer) {
+        let server = server.await;
+        server
+            .get("/api/parents/1")
+            .await
+            .assert_status_unauthorized();
+    }
 }
