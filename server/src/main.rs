@@ -1,8 +1,6 @@
 use std::fs;
 
 use anyhow::Context;
-use argon2::password_hash::{rand_core::OsRng, SaltString};
-use argon2::{Argon2, PasswordHasher};
 use axum::{routing::get, Router};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use tokio::net::TcpListener;
@@ -64,21 +62,7 @@ async fn setup_state() -> anyhow::Result<AppState> {
             .context("Unable to connect to database")?,
     };
     bootstrap_db(&state.db).await?;
-    seed_passwords(&state.db).await?;
     Ok(state)
-}
-
-async fn seed_passwords(db: &DatabaseConnection) -> anyhow::Result<()> {
-    let salt = SaltString::generate(&mut OsRng);
-    let hash = Argon2::default()
-        .hash_password(b"password123", &salt)
-        .map_err(|e| anyhow::anyhow!("Failed to hash seed password: {e}"))?
-        .to_string();
-    db.execute_unprepared(&format!("UPDATE parents SET password_hash = '{hash}'"))
-        .await
-        .context("Unable to seed passwords")?;
-    debug!("Seed passwords hashed");
-    Ok(())
 }
 
 async fn bootstrap_db(db: &DatabaseConnection) -> anyhow::Result<()> {
