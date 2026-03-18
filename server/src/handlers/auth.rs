@@ -1,5 +1,5 @@
 use axum::{extract::State, http::StatusCode, Json};
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, Set, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -84,17 +84,21 @@ pub async fn register(
 
     let hash = password::hash_password(req.password.clone()).await?;
 
+    let txn = state.db.begin().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+
     let mut active: parent::ActiveModel = parent.into();
     active.password_hash = Set(hash);
     active
-        .update(&state.db)
+        .update(&txn)
         .await
         .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     token_record
-        .delete(&state.db)
+        .delete(&txn)
         .await
         .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    txn.commit().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(StatusCode::OK)
 }

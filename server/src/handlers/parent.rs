@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     Extension, Json,
 };
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -60,6 +60,8 @@ pub async fn create_parent(
         return Err(StatusCode::FORBIDDEN);
     }
 
+    let txn = state.db.begin().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+
     let parent = parent::ActiveModel {
         first_name: Set(spec.first_name),
         last_name: Set(spec.last_name),
@@ -69,7 +71,7 @@ pub async fn create_parent(
         is_admin: Set(false),
         ..Default::default()
     }
-    .insert(&state.db)
+    .insert(&txn)
     .await
     .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -79,9 +81,11 @@ pub async fn create_parent(
         token: Set(token.clone()),
         ..Default::default()
     }
-    .insert(&state.db)
+    .insert(&txn)
     .await
     .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    txn.commit().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok((
         StatusCode::CREATED,

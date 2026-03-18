@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     Extension, Json,
 };
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -52,13 +52,15 @@ pub async fn create_budget(
         return Err(StatusCode::FORBIDDEN);
     }
 
+    let txn = state.db.begin().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+
     let new_budget = budget::ActiveModel {
         team_id: Set(team_id),
         name: Set(spec.name),
         ..Default::default()
     };
     let inserted = new_budget
-        .insert(&state.db)
+        .insert(&txn)
         .await
         .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -71,7 +73,7 @@ pub async fn create_budget(
             ..Default::default()
         };
         let inserted_li = li
-            .insert(&state.db)
+            .insert(&txn)
             .await
             .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
         line_items.push(LineItem {
@@ -86,10 +88,12 @@ pub async fn create_budget(
             budget_id: Set(inserted.id),
             player_id: Set(*player_id),
         };
-        bp.insert(&state.db)
+        bp.insert(&txn)
             .await
             .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
     }
+
+    txn.commit().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok((
         StatusCode::CREATED,
