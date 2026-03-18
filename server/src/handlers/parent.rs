@@ -97,8 +97,12 @@ pub async fn create_parent(
 }
 
 pub async fn list_parents(
+    Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Parent>>, StatusCode> {
+    if !claims.is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
     let parents = parent::Entity::find()
         .all(&state.db)
         .await
@@ -107,9 +111,13 @@ pub async fn list_parents(
 }
 
 pub async fn get_parent(
+    Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
     Path(parent_id): Path<i64>,
 ) -> Result<Json<Parent>, StatusCode> {
+    if !claims.is_admin {
+        return Err(StatusCode::FORBIDDEN);
+    }
     let parent = parent::Entity::find_by_id(parent_id)
         .one(&state.db)
         .await
@@ -170,15 +178,11 @@ mod tests {
     use crate::entities::team;
     use crate::test_utils::{login, server};
 
-    async fn admin_token(server: &TestServer) -> String {
-        login(server, "carlos.vieira@email.com").await
-    }
-
     #[rstest]
     #[tokio::test]
     async fn admin_can_create_parent(#[future] server: TestServer) {
         let server = server.await;
-        let token = admin_token(&server).await;
+        let token = login(&server, "carlos.vieira@email.com").await;
         let response = server
             .post("/api/parents")
             .authorization_bearer(&token)
