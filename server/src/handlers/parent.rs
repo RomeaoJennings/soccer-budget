@@ -22,9 +22,32 @@ pub struct CreateParentSpec {
 }
 
 #[derive(Serialize)]
+pub struct Parent {
+    pub id: i64,
+    pub first_name: String,
+    pub last_name: String,
+    pub phone: String,
+    pub email: String,
+    pub is_admin: bool,
+}
+
+impl From<parent::Model> for Parent {
+    fn from(p: parent::Model) -> Self {
+        Self {
+            id: p.id,
+            first_name: p.first_name,
+            last_name: p.last_name,
+            phone: p.phone,
+            email: p.email,
+            is_admin: p.is_admin,
+        }
+    }
+}
+
+#[derive(Serialize)]
 pub struct CreateParentResponse {
     #[serde(flatten)]
-    pub parent: parent::Model,
+    pub parent: Parent,
     pub invite_token: String,
 }
 
@@ -65,7 +88,7 @@ pub async fn create_parent(
     Ok((
         StatusCode::CREATED,
         Json(CreateParentResponse {
-            parent,
+            parent: parent.into(),
             invite_token: token,
         }),
     ))
@@ -73,26 +96,26 @@ pub async fn create_parent(
 
 pub async fn list_parents(
     State(state): State<AppState>,
-) -> Result<Json<Vec<parent::Model>>, StatusCode> {
+) -> Result<Json<Vec<Parent>>, StatusCode> {
     let parents = parent::Entity::find()
         .all(&state.db)
         .await
         .inspect_err(|e| error!("{e:?}"))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok(Json(parents))
+    Ok(Json(parents.into_iter().map(Parent::from).collect()))
 }
 
 pub async fn get_parent(
     State(state): State<AppState>,
     Path(parent_id): Path<i64>,
-) -> Result<Json<parent::Model>, StatusCode> {
+) -> Result<Json<Parent>, StatusCode> {
     let parent = parent::Entity::find_by_id(parent_id)
         .one(&state.db)
         .await
         .inspect_err(|e| error!("{e:?}"))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    Ok(Json(parent))
+    Ok(Json(parent.into()))
 }
 
 pub async fn list_parent_teams(
