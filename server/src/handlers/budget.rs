@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     auth::Claims,
     entities::{budget, budget_line_item, budget_to_player, parent_to_player},
-    log_err::LogErr,
+    error::AppError,
     AppState,
 };
 
@@ -47,22 +47,19 @@ pub async fn create_budget(
     State(state): State<AppState>,
     Path(team_id): Path<i64>,
     Json(spec): Json<BudgetSpec>,
-) -> Result<(StatusCode, Json<Budget>), StatusCode> {
+) -> Result<(StatusCode, Json<Budget>), AppError> {
     if !claims.is_admin && !claims.treasurer_team_ids.contains(&team_id) {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(AppError::Forbidden);
     }
 
-    let txn = state.db.begin().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let txn = state.db.begin().await?;
 
     let new_budget = budget::ActiveModel {
         team_id: Set(team_id),
         name: Set(spec.name),
         ..Default::default()
     };
-    let inserted = new_budget
-        .insert(&txn)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let inserted = new_budget.insert(&txn).await?;
 
     let mut line_items = Vec::new();
     for item in spec.line_items {
@@ -72,10 +69,7 @@ pub async fn create_budget(
             cost_cents: Set(item.cost_cents),
             ..Default::default()
         };
-        let inserted_li = li
-            .insert(&txn)
-            .await
-            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+        let inserted_li = li.insert(&txn).await?;
         line_items.push(LineItem {
             id: inserted_li.id,
             description: inserted_li.description,
@@ -88,12 +82,10 @@ pub async fn create_budget(
             budget_id: Set(inserted.id),
             player_id: Set(*player_id),
         };
-        bp.insert(&txn)
-            .await
-            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+        bp.insert(&txn).await?;
     }
 
-    txn.commit().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    txn.commit().await?;
 
     Ok((
         StatusCode::CREATED,
@@ -111,7 +103,7 @@ pub async fn list_team_budgets(
     Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
     Path(team_id): Path<i64>,
-) -> Result<Json<Vec<Budget>>, StatusCode> {
+) -> Result<Json<Vec<Budget>>, AppError> {
     let parent_id = claims.sub;
     let is_treasurer = claims.treasurer_team_ids.contains(&team_id);
 
@@ -119,8 +111,7 @@ pub async fn list_team_budgets(
         let player_ids: Vec<i64> = parent_to_player::Entity::find()
             .filter(parent_to_player::Column::ParentId.eq(parent_id))
             .all(&state.db)
-            .await
-            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+            .await?
             .into_iter()
             .map(|r| r.player_id)
             .collect();
@@ -128,8 +119,7 @@ pub async fn list_team_budgets(
         let budget_ids: Vec<i64> = budget_to_player::Entity::find()
             .filter(budget_to_player::Column::PlayerId.is_in(player_ids))
             .all(&state.db)
-            .await
-            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+            .await?
             .into_iter()
             .map(|r| r.budget_id)
             .collect();
@@ -138,8 +128,7 @@ pub async fn list_team_budgets(
             .filter(budget::Column::TeamId.eq(team_id))
             .filter(budget::Column::Id.is_in(budget_ids))
             .all(&state.db)
-            .await
-            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+            .await?;
 
         return build_budgets(&state, budgets).await;
     }
@@ -147,8 +136,7 @@ pub async fn list_team_budgets(
     let budgets = budget::Entity::find()
         .filter(budget::Column::TeamId.eq(team_id))
         .all(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+        .await?;
 
     build_budgets(&state, budgets).await
 }
@@ -156,20 +144,18 @@ pub async fn list_team_budgets(
 async fn build_budgets(
     state: &AppState,
     budgets: Vec<budget::Model>,
-) -> Result<Json<Vec<Budget>>, StatusCode> {
+) -> Result<Json<Vec<Budget>>, AppError> {
     let mut results = Vec::new();
     for b in budgets {
         let items = budget_line_item::Entity::find()
             .filter(budget_line_item::Column::BudgetId.eq(b.id))
             .all(&state.db)
-            .await
-            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+            .await?;
 
         let players = budget_to_player::Entity::find()
             .filter(budget_to_player::Column::BudgetId.eq(b.id))
             .all(&state.db)
-            .await
-            .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+            .await?;
 
         results.push(Budget {
             id: b.id,

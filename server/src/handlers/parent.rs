@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     auth::Claims,
     entities::{invite_token, parent, parent_to_player, team, team_to_player},
-    log_err::LogErr,
+    error::AppError,
     AppState,
 };
 
@@ -55,12 +55,12 @@ pub async fn create_parent(
     Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
     Json(spec): Json<CreateParentSpec>,
-) -> Result<(StatusCode, Json<CreateParentResponse>), StatusCode> {
+) -> Result<(StatusCode, Json<CreateParentResponse>), AppError> {
     if !claims.is_admin {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(AppError::Forbidden);
     }
 
-    let txn = state.db.begin().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let txn = state.db.begin().await?;
 
     let parent = parent::ActiveModel {
         first_name: Set(spec.first_name),
@@ -72,8 +72,7 @@ pub async fn create_parent(
         ..Default::default()
     }
     .insert(&txn)
-    .await
-    .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    .await?;
 
     let token = uuid::Uuid::new_v4().to_string();
     invite_token::ActiveModel {
@@ -82,10 +81,9 @@ pub async fn create_parent(
         ..Default::default()
     }
     .insert(&txn)
-    .await
-    .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    .await?;
 
-    txn.commit().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    txn.commit().await?;
 
     Ok((
         StatusCode::CREATED,
@@ -99,14 +97,13 @@ pub async fn create_parent(
 pub async fn list_parents(
     Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
-) -> Result<Json<Vec<Parent>>, StatusCode> {
+) -> Result<Json<Vec<Parent>>, AppError> {
     if !claims.is_admin {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(AppError::Forbidden);
     }
     let parents = parent::Entity::find()
         .all(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+        .await?;
     Ok(Json(parents.into_iter().map(Parent::from).collect()))
 }
 
@@ -114,15 +111,14 @@ pub async fn get_parent(
     Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
     Path(parent_id): Path<i64>,
-) -> Result<Json<Parent>, StatusCode> {
+) -> Result<Json<Parent>, AppError> {
     if !claims.is_admin {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(AppError::Forbidden);
     }
     let parent = parent::Entity::find_by_id(parent_id)
         .one(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .await?
+        .ok_or(AppError::NotFound("parent"))?;
     Ok(Json(parent.into()))
 }
 
@@ -130,22 +126,20 @@ pub async fn list_parent_teams(
     Extension(claims): Extension<Claims>,
     State(state): State<AppState>,
     Path(parent_id): Path<i64>,
-) -> Result<Json<Vec<team::Model>>, StatusCode> {
+) -> Result<Json<Vec<team::Model>>, AppError> {
     if !claims.is_admin && claims.sub != parent_id {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(AppError::Forbidden);
     }
 
     parent::Entity::find_by_id(parent_id)
         .one(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .await?
+        .ok_or(AppError::NotFound("parent"))?;
 
     let player_ids: Vec<i64> = parent_to_player::Entity::find()
         .filter(parent_to_player::Column::ParentId.eq(parent_id))
         .all(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+        .await?
         .into_iter()
         .map(|r| r.player_id)
         .collect();
@@ -153,8 +147,7 @@ pub async fn list_parent_teams(
     let team_ids: Vec<i64> = team_to_player::Entity::find()
         .filter(team_to_player::Column::PlayerId.is_in(player_ids))
         .all(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+        .await?
         .into_iter()
         .map(|r| r.team_id)
         .collect();
@@ -162,8 +155,7 @@ pub async fn list_parent_teams(
     let teams = team::Entity::find()
         .filter(team::Column::Id.is_in(team_ids))
         .all(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+        .await?;
 
     Ok(Json(teams))
 }

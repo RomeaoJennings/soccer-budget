@@ -7,6 +7,8 @@ use axum::{
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 
+use crate::error::AppError;
+
 const JWT_SECRET: &[u8] = b"dev-secret-do-not-use-in-production";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -23,7 +25,7 @@ pub fn create_token(
     email: &str,
     is_admin: bool,
     treasurer_team_ids: Vec<i64>,
-) -> Result<String, StatusCode> {
+) -> Result<String, AppError> {
     let exp = jsonwebtoken::get_current_timestamp() as usize + 24 * 60 * 60;
     let claims = Claims {
         sub: parent_id,
@@ -37,7 +39,7 @@ pub fn create_token(
         &claims,
         &EncodingKey::from_secret(JWT_SECRET),
     )
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    .map_err(|e| AppError::Internal(Box::new(e)))
 }
 
 pub fn validate_token_str(token: &str) -> Result<Claims, StatusCode> {

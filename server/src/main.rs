@@ -9,9 +9,9 @@ use crate::{instrumentation::setup_instrumentation, routes::create_router};
 
 mod auth;
 mod entities;
+mod error;
 mod handlers;
 mod instrumentation;
-mod log_err;
 mod password;
 mod routes;
 

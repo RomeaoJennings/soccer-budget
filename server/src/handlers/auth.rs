@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     auth::create_token,
     entities::{invite_token, parent, team_to_treasurer},
-    log_err::LogErr,
+    error::AppError,
     password,
     AppState,
 };
@@ -24,13 +24,12 @@ pub struct LoginResponse {
 pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
-) -> Result<Json<LoginResponse>, StatusCode> {
+) -> Result<Json<LoginResponse>, AppError> {
     let parent = parent::Entity::find()
         .filter(parent::Column::Email.eq(&req.email))
         .one(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .await?
+        .ok_or(AppError::Unauthorized)?;
 
     let password = req.password.clone();
     let hash_string = parent.password_hash.clone();
@@ -39,8 +38,7 @@ pub async fn login(
     let treasurer_team_ids: Vec<i64> = team_to_treasurer::Entity::find()
         .filter(team_to_treasurer::Column::ParentId.eq(parent.id))
         .all(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
+        .await?
         .into_iter()
         .map(|r| r.team_id)
         .collect();
@@ -64,41 +62,33 @@ pub struct RegisterRequest {
 pub async fn register(
     State(state): State<AppState>,
     Json(req): Json<RegisterRequest>,
-) -> Result<StatusCode, StatusCode> {
+) -> Result<StatusCode, AppError> {
     let token_record = invite_token::Entity::find()
         .filter(invite_token::Column::Token.eq(&req.token))
         .one(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .await?
+        .ok_or(AppError::Unauthorized)?;
 
     let parent = parent::Entity::find_by_id(token_record.parent_id)
         .one(&state.db)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .await?
+        .ok_or(AppError::Unauthorized)?;
 
     if parent.email != req.email {
-        return Err(StatusCode::UNAUTHORIZED);
+        return Err(AppError::Unauthorized);
     }
 
     let hash = password::hash_password(req.password.clone()).await?;
 
-    let txn = state.db.begin().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let txn = state.db.begin().await?;
 
     let mut active: parent::ActiveModel = parent.into();
     active.password_hash = Set(hash);
-    active
-        .update(&txn)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    active.update(&txn).await?;
 
-    token_record
-        .delete(&txn)
-        .await
-        .log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    token_record.delete(&txn).await?;
 
-    txn.commit().await.log_err(StatusCode::INTERNAL_SERVER_ERROR)?;
+    txn.commit().await?;
 
     Ok(StatusCode::OK)
 }
