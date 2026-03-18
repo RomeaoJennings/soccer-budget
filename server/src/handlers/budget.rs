@@ -26,7 +26,7 @@ pub struct BudgetSpec {
     pub player_ids: Vec<i64>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Budget {
     pub id: i64,
     pub team_id: i64,
@@ -35,7 +35,7 @@ pub struct Budget {
     pub player_ids: Vec<i64>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct LineItem {
     pub id: i64,
     pub description: String,
@@ -187,4 +187,200 @@ async fn build_budgets(
         });
     }
     Ok(Json(results))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum_test::TestServer;
+    use rstest::rstest;
+    use serde_json::json;
+
+    use super::Budget;
+    use crate::test_utils::{login, server};
+
+    fn budget_payload(player_ids: Vec<i64>) -> serde_json::Value {
+        json!({
+            "name": "Spring Season",
+            "line_items": [
+                {"description": "Jerseys", "cost_cents": 5000},
+                {"description": "Field rental", "cost_cents": 3000}
+            ],
+            "player_ids": player_ids
+        })
+    }
+
+    // create_budget
+
+    #[rstest]
+    #[tokio::test]
+    async fn admin_can_create_budget(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        let resp = server
+            .post("/api/teams/2/budgets")
+            .authorization_bearer(&token)
+            .json(&budget_payload(vec![1, 4]))
+            .await;
+        resp.assert_status(axum::http::StatusCode::CREATED);
+        let budget: Budget = resp.json();
+        assert_eq!(budget.team_id, 2);
+        assert_eq!(budget.name, "Spring Season");
+        assert_eq!(budget.line_items.len(), 2);
+        assert_eq!(budget.line_items[0].description, "Jerseys");
+        assert_eq!(budget.line_items[0].cost_cents, 5000);
+        assert_eq!(budget.player_ids, vec![1, 4]);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn treasurer_can_create_budget(#[future] server: TestServer) {
+        let server = server.await;
+        // Linda is treasurer of Thunder (team 2)
+        let token = login(&server, "linda.hegerberg@email.com").await;
+        let resp = server
+            .post("/api/teams/2/budgets")
+            .authorization_bearer(&token)
+            .json(&budget_payload(vec![4]))
+            .await;
+        resp.assert_status(axum::http::StatusCode::CREATED);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn non_treasurer_cannot_create_budget(#[future] server: TestServer) {
+        let server = server.await;
+        // Mike Morgan is not treasurer of any team
+        let token = login(&server, "mike.morgan@email.com").await;
+        server
+            .post("/api/teams/1/budgets")
+            .authorization_bearer(&token)
+            .json(&budget_payload(vec![2]))
+            .await
+            .assert_status_forbidden();
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn create_budget_unauthenticated_returns_401(#[future] server: TestServer) {
+        let server = server.await;
+        server
+            .post("/api/teams/1/budgets")
+            .json(&budget_payload(vec![1]))
+            .await
+            .assert_status_unauthorized();
+    }
+
+    // list_team_budgets
+
+    #[rstest]
+    #[tokio::test]
+    async fn admin_sees_all_team_budgets(#[future] server: TestServer) {
+        let server = server.await;
+        let token = login(&server, "carlos.vieira@email.com").await;
+        // Create two budgets on Lightning: one for Marta(1), one for Alex Morgan(2)
+        server
+            .post("/api/teams/1/budgets")
+            .authorization_bearer(&token)
+            .json(&json!({"name": "B1", "line_items": [], "player_ids": [1]}))
+            .await;
+        server
+            .post("/api/teams/1/budgets")
+            .authorization_bearer(&token)
+            .json(&json!({"name": "B2", "line_items": [], "player_ids": [2]}))
+            .await;
+
+        let budgets: Vec<Budget> = server
+            .get("/api/teams/1/budgets")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        assert_eq!(budgets.len(), 2);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn treasurer_sees_all_team_budgets(#[future] server: TestServer) {
+        let server = server.await;
+        let admin_token = login(&server, "carlos.vieira@email.com").await;
+        // Create two budgets on Thunder (team 2)
+        server
+            .post("/api/teams/2/budgets")
+            .authorization_bearer(&admin_token)
+            .json(&json!({"name": "B1", "line_items": [], "player_ids": [1]}))
+            .await;
+        server
+            .post("/api/teams/2/budgets")
+            .authorization_bearer(&admin_token)
+            .json(&json!({"name": "B2", "line_items": [], "player_ids": [4]}))
+            .await;
+
+        // Linda is treasurer of Thunder
+        let token = login(&server, "linda.hegerberg@email.com").await;
+        let budgets: Vec<Budget> = server
+            .get("/api/teams/2/budgets")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        assert_eq!(budgets.len(), 2);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn parent_sees_only_budgets_with_their_children(#[future] server: TestServer) {
+        let server = server.await;
+        let admin_token = login(&server, "carlos.vieira@email.com").await;
+        // Create two budgets on Lightning: one with Marta(1), one with Alex Morgan(2)
+        server
+            .post("/api/teams/1/budgets")
+            .authorization_bearer(&admin_token)
+            .json(&json!({"name": "Marta budget", "line_items": [], "player_ids": [1]}))
+            .await;
+        server
+            .post("/api/teams/1/budgets")
+            .authorization_bearer(&admin_token)
+            .json(&json!({"name": "Alex budget", "line_items": [], "player_ids": [2]}))
+            .await;
+
+        // Mike Morgan is parent of Alex Morgan(2) only
+        let token = login(&server, "mike.morgan@email.com").await;
+        let budgets: Vec<Budget> = server
+            .get("/api/teams/1/budgets")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        assert_eq!(budgets.len(), 1);
+        assert_eq!(budgets[0].name, "Alex budget");
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn unrelated_parent_sees_no_budgets(#[future] server: TestServer) {
+        let server = server.await;
+        let admin_token = login(&server, "carlos.vieira@email.com").await;
+        // Create budget on Storm (team 3) for Lucy Bronze(6)
+        server
+            .post("/api/teams/3/budgets")
+            .authorization_bearer(&admin_token)
+            .json(&json!({"name": "Storm budget", "line_items": [], "player_ids": [6]}))
+            .await;
+
+        // Mike Morgan has no children on Storm
+        let token = login(&server, "mike.morgan@email.com").await;
+        let budgets: Vec<Budget> = server
+            .get("/api/teams/3/budgets")
+            .authorization_bearer(&token)
+            .await
+            .json();
+        assert!(budgets.is_empty());
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn list_budgets_unauthenticated_returns_401(#[future] server: TestServer) {
+        let server = server.await;
+        server
+            .get("/api/teams/1/budgets")
+            .await
+            .assert_status_unauthorized();
+    }
 }
