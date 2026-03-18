@@ -40,13 +40,7 @@ pub fn create_token(
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
-fn validate_token(headers: &HeaderMap) -> Result<Claims, StatusCode> {
-    let token = headers
-        .get("Authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-
+pub fn validate_token_str(token: &str) -> Result<Claims, StatusCode> {
     decode::<Claims>(
         token,
         &DecodingKey::from_secret(JWT_SECRET),
@@ -54,6 +48,16 @@ fn validate_token(headers: &HeaderMap) -> Result<Claims, StatusCode> {
     )
     .map(|data| data.claims)
     .map_err(|_| StatusCode::UNAUTHORIZED)
+}
+
+fn validate_token(headers: &HeaderMap) -> Result<Claims, StatusCode> {
+    let token = headers
+        .get("Authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    validate_token_str(token)
 }
 
 pub async fn auth_middleware(mut request: Request, next: Next) -> Result<Response, StatusCode> {

@@ -15,7 +15,7 @@ pub struct LoginRequest {
     pub password: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct LoginResponse {
     pub token: String,
 }
@@ -66,6 +66,22 @@ mod tests {
     use serde_json::json;
 
     use crate::test_utils::server;
+
+    #[rstest]
+    #[tokio::test]
+    async fn login_returns_valid_jwt(#[future] server: TestServer) {
+        let server = server.await;
+        let response = server
+            .post("/api/auth/login")
+            .json(&json!({"email": "carlos.vieira@email.com", "password": "password123"}))
+            .await;
+        let body: super::LoginResponse = response.json();
+        let claims = crate::auth::validate_token_str(&body.token).unwrap();
+        assert_eq!(claims.sub, "1");
+        assert_eq!(claims.email, "carlos.vieira@email.com");
+        assert!(claims.is_admin);
+        assert_eq!(claims.treasurer_team_ids, vec![1, 3]);
+    }
 
     #[rstest]
     #[tokio::test]
