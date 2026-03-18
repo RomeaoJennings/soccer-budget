@@ -11,6 +11,8 @@ pub struct Model {
     pub last_name: String,
     pub phone: String,
     pub email: String,
+    #[serde(skip_serializing)]
+    pub password_hash: String,
     #[sea_orm(has_many, via = "parent_to_player")]
     pub players: HasMany<super::player::Entity>,
 }
