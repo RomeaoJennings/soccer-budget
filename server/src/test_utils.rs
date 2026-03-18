@@ -50,3 +50,17 @@ pub async fn seed_data(db: &DatabaseConnection) {
         .await
         .unwrap();
 }
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+    use sea_orm::DatabaseConnection;
+
+    use super::db;
+
+    #[rstest]
+    #[tokio::test]
+    async fn schema_loads(#[future] db: DatabaseConnection) {
+        let _db = db.await;
+    }
+}
